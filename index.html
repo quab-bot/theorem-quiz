@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>THEOREM — Find X</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --cyan:   #4ECDC4;
+    --violet: #9B7FD4;
+    --amber:  #F0A832;
+    --jade:   #3DBF8A;
+    --red:    #E05555;
+    --bg:     #050505;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: #ccc;
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* grid */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+    background-size: 38px 38px;
+    pointer-events: none; z-index: 0;
+  }
+
+  /* scanlines */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 3px,
+      rgba(0,0,0,0.12) 3px, rgba(0,0,0,0.12) 4px
+    );
+    pointer-events: none; z-index: 0;
+  }
+
+  /* NAV */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 28px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    background: rgba(5,5,5,0.94);
+    backdrop-filter: blur(6px);
+    z-index: 100;
+  }
+
+  .nav-logo {
+    font-family: 'VT323', monospace;
+    font-size: 1.4rem; letter-spacing: 0.1em;
+    color: var(--amber);
+    text-shadow: 0 0 10px rgba(240,168,50,0.5);
+  }
+
+  .nav-logo span { color: rgba(255,255,255,0.2); font-size: 0.9rem; }
+
+  .nav-tag {
+    font-size: 10px; letter-spacing: 0.22em;
+    color: rgba(255,255,255,0.22);
+    border: 1px solid rgba(255,255,255,0.08);
+    padding: 4px 12px;
+    text-transform: uppercase;
+  }
+
+  /* MAIN CARD */
+  .card {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 580px;
+    border: 1px solid rgba(78,205,196,0.25);
+    background: rgba(5,5,5,0.95);
+    padding: 36px 36px 32px;
+    box-shadow: 0 0 40px rgba(78,205,196,0.07);
+    transition: box-shadow 0.3s;
+    margin-top: 60px;
+  }
+
+  /* corner accents */
+  .c { position: absolute; width: 12px; height: 12px; }
+  .c.tl { top:-1px; left:-1px; border-top:2px solid var(--cyan); border-left:2px solid var(--cyan); }
+  .c.tr { top:-1px; right:-1px; border-top:2px solid var(--cyan); border-right:2px solid var(--cyan); }
+  .c.bl { bottom:-1px; left:-1px; border-bottom:2px solid var(--cyan); border-left:2px solid var(--cyan); }
+  .c.br { bottom:-1px; right:-1px; border-bottom:2px solid var(--cyan); border-right:2px solid var(--cyan); }
+
+  /* flash states */
+  .card.flash-correct { border-color: var(--jade); box-shadow: 0 0 40px rgba(61,191,138,0.2); }
+  .card.flash-wrong   { border-color: var(--red);  box-shadow: 0 0 40px rgba(224,85,85,0.2); }
+
+  /* SCREENS */
+  .screen { display: none; }
+  .screen.active { display: block; animation: fadeUp 0.4s ease forwards; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* LANDING */
+  .land-tag {
+    font-size: 10px; letter-spacing: 0.3em;
+    color: rgba(255,255,255,0.25);
+    text-transform: uppercase;
+    margin-bottom: 1.8rem;
+  }
+
+  .land-title {
+    font-family: 'VT323', monospace;
+    font-size: clamp(2.2rem, 7vw, 3.4rem);
+    letter-spacing: 0.08em;
+    color: var(--cyan);
+    text-shadow: 0 0 22px rgba(78,205,196,0.4);
+    line-height: 1.1;
+    margin-bottom: 0.6rem;
+    animation: flicker 6s infinite;
+  }
+
+  @keyframes flicker {
+    0%,94%,100%{opacity:1} 95%{opacity:0.8} 96.5%{opacity:1} 98%{opacity:0.85}
+  }
+
+  .land-sub {
+    font-size: 12px; letter-spacing: 0.08em;
+    color: rgba(255,255,255,0.32); line-height: 1.8;
+    margin-bottom: 2.2rem;
+  }
+
+  .stat-row {
+    display: flex; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 2.4rem;
+  }
+
+  .stat-pill {
+    font-size: 10px; letter-spacing: 0.15em;
+    padding: 5px 14px; border: 1px solid;
+    text-transform: uppercase;
+  }
+
+  .divider { height: 1px; background: rgba(255,255,255,0.07); margin-bottom: 2rem; }
+
+  /* BUTTONS */
+  .btn {
+    font-family: 'VT323', monospace;
+    font-size: 1.35rem; letter-spacing: 0.2em;
+    background: transparent; cursor: pointer;
+    border: 1px solid; padding: 10px 36px;
+    transition: all 0.25s; text-transform: uppercase;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+
+  .btn-cyan  { border-color: var(--cyan);  color: var(--cyan);  }
+  .btn-cyan:hover  { box-shadow: 0 0 20px rgba(78,205,196,0.2);  }
+
+  .btn-amber { border-color: var(--amber); color: var(--amber); }
+  .btn-amber:hover { box-shadow: 0 0 20px rgba(240,168,50,0.2); }
+
+  .btn-ghost {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px; letter-spacing: 0.15em;
+    border-color: rgba(255,255,255,0.14);
+    color: rgba(255,255,255,0.35);
+  }
+  .btn-ghost:hover { border-color: rgba(255,255,255,0.35); color: rgba(255,255,255,0.7); }
+
+  /* GAME */
+  .game-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 1.6rem;
+  }
+
+  .game-type-label {
+    font-size: 10px; letter-spacing: 0.25em;
+    border: 1px solid; padding: 4px 10px; text-transform: uppercase;
+  }
+
+  .game-count { font-size: 11px; color: rgba(255,255,255,0.28); letter-spacing: 0.15em; }
+
+  .progress-bar {
+    width: 100%; height: 2px;
+    background: rgba(255,255,255,0.08);
+    margin-bottom: 2.2rem; position: relative;
+  }
+
+  .progress-fill {
+    position: absolute; top: 0; left: 0; height: 100%;
+    background: var(--cyan);
+    transition: width 0.4s ease;
+  }
+
+  /* timer bar */
+  .timer-bar {
+    width: 100%; height: 2px;
+    background: rgba(255,255,255,0.05);
+    margin-bottom: 1.8rem;
+  }
+
+  .timer-fill {
+    height: 100%;
+    background: var(--violet);
+    transition: width 0.1s linear;
+  }
+
+  .equation-box {
+    font-family: 'VT323', monospace;
+    font-size: clamp(2rem, 6vw, 3rem);
+    letter-spacing: 0.1em;
+    color: #fff;
+    text-align: center;
+    margin-bottom: 0.6rem;
+    text-shadow: 0 0 16px rgba(78,205,196,0.35);
+    min-height: 60px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .equation-hint {
+    font-size: 11px; letter-spacing: 0.1em;
+    color: rgba(255,255,255,0.28);
+    text-align: center;
+    margin-bottom: 2rem;
+    line-height: 1.6;
+  }
+
+  .options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 1rem;
+  }
+
+  .opt-btn {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: rgba(255,255,255,0.7);
+    padding: 14px 12px;
+    font-family: 'VT323', monospace;
+    font-size: 1.4rem; letter-spacing: 0.08em;
+    cursor: pointer; text-align: center;
+    transition: all 0.18s;
+    position: relative; overflow: hidden;
+  }
+
+  .opt-btn:hover:not(:disabled) {
+    border-color: var(--cyan);
+    color: #fff;
+    background: rgba(78,205,196,0.06);
+    box-shadow: 0 0 12px rgba(78,205,196,0.12);
+  }
+
+  .opt-btn:disabled { pointer-events: none; }
+
+  .opt-btn.correct {
+    border-color: var(--jade) !important;
+    color: var(--jade) !important;
+    background: rgba(61,191,138,0.1) !important;
+    box-shadow: 0 0 16px rgba(61,191,138,0.2) !important;
+  }
+
+  .opt-btn.wrong {
+    border-color: var(--red) !important;
+    color: var(--red) !important;
+    background: rgba(224,85,85,0.1) !important;
+  }
+
+  .opt-btn .opt-lbl {
+    display: block; font-size: 10px;
+    color: rgba(255,255,255,0.22);
+    letter-spacing: 0.2em; margin-bottom: 2px;
+  }
+
+  .feedback-line {
+    font-size: 11px; letter-spacing: 0.1em;
+    text-align: center; height: 18px;
+    transition: color 0.2s;
+  }
+
+  /* REPORT */
+  .report-eyebrow {
+    font-size: 10px; letter-spacing: 0.35em;
+    color: rgba(255,255,255,0.22); text-transform: uppercase;
+    margin-bottom: 1.6rem;
+  }
+
+  .report-title {
+    font-family: 'VT323', monospace;
+    font-size: clamp(2rem, 6vw, 3rem);
+    letter-spacing: 0.1em; color: var(--cyan);
+    text-shadow: 0 0 18px rgba(78,205,196,0.35);
+    margin-bottom: 0.4rem;
+  }
+
+  .report-score-row {
+    font-size: 11px; letter-spacing: 0.1em;
+    color: rgba(255,255,255,0.35); margin-bottom: 2rem;
+  }
+
+  .report-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 10px; margin-bottom: 1.8rem;
+  }
+
+  .report-cell {
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.02);
+    padding: 14px 16px;
+    position: relative;
+  }
+
+  .report-cell-label {
+    font-size: 9px; letter-spacing: 0.28em;
+    color: rgba(255,255,255,0.28); text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .report-cell-value {
+    font-family: 'VT323', monospace;
+    font-size: 1.6rem; letter-spacing: 0.08em;
+  }
+
+  .signal-bar-wrap {
+    width: 100%; height: 3px;
+    background: rgba(255,255,255,0.08); margin-top: 8px;
+  }
+
+  .signal-bar-fill { height: 100%; transition: width 1s ease; }
+
+  /* share card - this is what gets captured */
+  #share-card {
+    display: none;
+    position: fixed;
+    left: -9999px; top: 0;
+    width: 520px;
+    background: #050505;
+    border: 1px solid rgba(78,205,196,0.4);
+    padding: 0;
+    font-family: 'Share Tech Mono', monospace;
+    z-index: -1;
+  }
+
+  .sc-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 30px 30px;
+    pointer-events: none;
+  }
+
+  .sc-scan {
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.12) 3px,rgba(0,0,0,0.12) 4px);
+    pointer-events: none;
+  }
+
+  .sc-glow {
+    position: absolute; width: 260px; height: 260px;
+    border-radius: 50%; filter: blur(70px);
+    opacity: 0.12; top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+    background: #4ECDC4; pointer-events: none;
+  }
+
+  .sc-corner { position: absolute; width: 12px; height: 12px; }
+  .sc-corner.tl { top:-1px;left:-1px;border-top:2px solid #4ECDC4;border-left:2px solid #4ECDC4; }
+  .sc-corner.tr { top:-1px;right:-1px;border-top:2px solid #4ECDC4;border-right:2px solid #4ECDC4; }
+  .sc-corner.bl { bottom:-1px;left:-1px;border-bottom:2px solid #4ECDC4;border-left:2px solid #4ECDC4; }
+  .sc-corner.br { bottom:-1px;right:-1px;border-bottom:2px solid #4ECDC4;border-right:2px solid #4ECDC4; }
+
+  .sc-inner { position: relative; z-index: 2; padding: 32px 32px 26px; }
+
+  .sc-topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 24px;
+  }
+
+  .sc-logo { font-family: 'VT323', monospace; font-size: 1.2rem; letter-spacing: 0.12em; color: rgba(255,255,255,0.4); }
+  .sc-logo span { opacity: 0.35; }
+  .sc-tag { font-size: 9px; letter-spacing: 0.25em; color: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 4px 10px; }
+
+  .sc-title {
+    font-family: 'VT323', monospace;
+    font-size: 2.4rem; letter-spacing: 0.1em;
+    color: #4ECDC4;
+    text-shadow: 0 0 16px rgba(78,205,196,0.3);
+    margin-bottom: 4px;
+  }
+
+  .sc-sub { font-size: 10px; letter-spacing: 0.2em; color: rgba(255,255,255,0.3); margin-bottom: 22px; }
+
+  .sc-divider { height: 1px; background: rgba(255,255,255,0.07); margin-bottom: 20px; }
+
+  .sc-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+
+  .sc-metric {
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.02);
+    padding: 12px 14px;
+  }
+
+  .sc-metric-label { font-size: 8px; letter-spacing: 0.28em; color: rgba(255,255,255,0.25); text-transform: uppercase; margin-bottom: 5px; }
+
+  .sc-metric-value { font-family: 'VT323', monospace; font-size: 1.5rem; letter-spacing: 0.08em; }
+
+  .sc-bar-wrap { width: 100%; height: 2px; background: rgba(255,255,255,0.07); margin-top: 6px; }
+  .sc-bar-fill { height: 100%; }
+
+  .sc-bottom {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.07);
+  }
+
+  .sc-handle { font-size: 10px; letter-spacing: 0.1em; color: rgba(255,255,255,0.3); }
+  .sc-handle span { color: rgba(78,205,196,0.7); }
+
+  .sc-mode-badge { font-size: 9px; letter-spacing: 0.2em; border: 1px solid rgba(78,205,196,0.4); color: rgba(78,205,196,0.7); padding: 3px 10px; }
+
+  /* report action row */
+  .action-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  /* result modal overlay for share card preview */
+  .watermark { position: fixed; bottom: 14px; right: 18px; font-size: 10px; letter-spacing: 0.2em; color: rgba(255,255,255,0.07); z-index: 1; }
+
+  /* responsive */
+  @media(max-width: 480px) {
+    .card { padding: 24px 20px 22px; }
+    .options-grid { grid-template-columns: 1fr 1fr; }
+    .report-grid { grid-template-columns: 1fr 1fr; }
+    nav .nav-tag { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">THEOREM <span>∞</span></div>
+  <div class="nav-tag">Find X · Theorem Mode</div>
+</nav>
+
+<div class="card" id="main-card">
+  <div class="c tl"></div><div class="c tr"></div>
+  <div class="c bl"></div><div class="c br"></div>
+
+  <!-- LANDING -->
+  <div class="screen active" id="screen-landing">
+    <div class="land-tag">// Cognitive Challenge Protocol</div>
+    <div class="land-title">FIND X<br>THEOREM MODE</div>
+    <p class="land-sub">
+      Equations don't lie. Symbols don't negotiate.<br>
+      Solve fast. Think clearly. See how your mind holds up.
+    </p>
+
+    <div class="stat-row">
+      <span class="stat-pill" style="border-color:var(--cyan);color:var(--cyan)">10 Questions</span>
+      <span class="stat-pill" style="border-color:var(--violet);color:var(--violet)">3 Question Types</span>
+      <span class="stat-pill" style="border-color:var(--amber);color:var(--amber)">Cognitive Report</span>
+    </div>
+
+    <div class="divider"></div>
+
+    <div style="font-size:11px;color:rgba(255,255,255,0.28);letter-spacing:0.06em;line-height:1.8;margin-bottom:2rem;">
+      Find X &nbsp;·&nbsp; Missing Symbols &nbsp;·&nbsp; Famous Equations<br>
+      Instant feedback &nbsp;·&nbsp; Signal strength analysis &nbsp;·&nbsp; Pattern detection
+    </div>
+
+    <button class="btn btn-cyan" onclick="startGame()">Run Diagnostic</button>
+  </div>
+
+  <!-- GAME -->
+  <div class="screen" id="screen-game">
+    <div class="game-header">
+      <span class="game-type-label" id="g-type-label">Find X</span>
+      <span class="game-count" id="g-count">01 / 10</span>
+    </div>
+
+    <div class="progress-bar"><div class="progress-fill" id="g-progress"></div></div>
+    <div class="timer-bar"><div class="timer-fill" id="g-timer"></div></div>
+
+    <div class="equation-box" id="g-equation"></div>
+    <div class="equation-hint" id="g-hint"></div>
+
+    <div class="options-grid" id="g-options"></div>
+    <div class="feedback-line" id="g-feedback"></div>
+  </div>
+
+  <!-- REPORT -->
+  <div class="screen" id="screen-report">
+    <div class="report-eyebrow">// Cognitive Report Generated</div>
+    <div class="report-title">ANALYSIS<br>COMPLETE</div>
+    <div class="report-score-row" id="r-score-row"></div>
+
+    <div class="report-grid">
+      <div class="report-cell">
+        <div class="report-cell-label">Accuracy</div>
+        <div class="report-cell-value" id="r-accuracy" style="color:var(--cyan)"></div>
+        <div class="signal-bar-wrap"><div class="signal-bar-fill" id="r-acc-bar" style="background:var(--cyan)"></div></div>
+      </div>
+      <div class="report-cell">
+        <div class="report-cell-label">Signal Strength</div>
+        <div class="report-cell-value" id="r-signal" style="color:var(--violet)"></div>
+        <div class="signal-bar-wrap"><div class="signal-bar-fill" id="r-sig-bar" style="background:var(--violet)"></div></div>
+      </div>
+      <div class="report-cell">
+        <div class="report-cell-label">Pattern Recognition</div>
+        <div class="report-cell-value" id="r-pattern" style="color:var(--amber)"></div>
+      </div>
+      <div class="report-cell">
+        <div class="report-cell-label">Response Mode</div>
+        <div class="report-cell-value" id="r-mode" style="color:var(--jade)"></div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="action-row">
+      <button class="btn btn-cyan" id="btn-share-x" onclick="shareToX()">𝕏 &nbsp;Share Result</button>
+      <button class="btn btn-amber" onclick="downloadCard()">↓ &nbsp;Download Card</button>
+      <button class="btn btn-ghost" onclick="restartGame()">Try Again</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- HIDDEN SHARE CARD (captured by html2canvas) -->
+<div id="share-card">
+  <div class="sc-grid"></div>
+  <div class="sc-scan"></div>
+  <div class="sc-glow" id="sc-glow"></div>
+  <div class="sc-corner tl"></div>
+  <div class="sc-corner tr"></div>
+  <div class="sc-corner bl"></div>
+  <div class="sc-corner br"></div>
+
+  <div class="sc-inner">
+    <div class="sc-topbar">
+      <div class="sc-logo">THEOREM <span>∞</span></div>
+      <div class="sc-tag">COGNITIVE REPORT</div>
+    </div>
+
+    <div class="sc-title">FIND X</div>
+    <div class="sc-sub">THEOREM MODE · COGNITIVE ANALYSIS</div>
+    <div class="sc-divider"></div>
+
+    <div class="sc-metrics">
+      <div class="sc-metric">
+        <div class="sc-metric-label">Accuracy</div>
+        <div class="sc-metric-value" id="sc-accuracy" style="color:#4ECDC4"></div>
+        <div class="sc-bar-wrap"><div class="sc-bar-fill" id="sc-acc-bar" style="background:#4ECDC4"></div></div>
+      </div>
+      <div class="sc-metric">
+        <div class="sc-metric-label">Signal Strength</div>
+        <div class="sc-metric-value" id="sc-signal" style="color:#9B7FD4"></div>
+        <div class="sc-bar-wrap"><div class="sc-bar-fill" id="sc-sig-bar" style="background:#9B7FD4"></div></div>
+      </div>
+      <div class="sc-metric">
+        <div class="sc-metric-label">Pattern Recognition</div>
+        <div class="sc-metric-value" id="sc-pattern" style="color:#F0A832"></div>
+      </div>
+      <div class="sc-metric">
+        <div class="sc-metric-label">Response Mode</div>
+        <div class="sc-metric-value" id="sc-mode" style="color:#3DBF8A"></div>
+      </div>
+    </div>
+
+    <div class="sc-bottom">
+      <div class="sc-handle"><span>@</span>TheoremNFT</div>
+      <div class="sc-mode-badge" id="sc-badge"></div>
+    </div>
+  </div>
+</div>
+
+<div class="watermark">THEOREM ∞</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+/* ─── QUESTION BANK ─────────────────────── */
+const QUESTION_BANK = [
+  // FIND X
+  { type:'findx', label:'FIND X', eq:'2x + 4 = 10', hint:'Solve for x', answer:3, options:[2,3,4,6] },
+  { type:'findx', label:'FIND X', eq:'3x − 9 = 0', hint:'Solve for x', answer:3, options:[2,3,4,9] },
+  { type:'findx', label:'FIND X', eq:'x² = 49', hint:'Positive solution', answer:7, options:[6,7,8,9] },
+  { type:'findx', label:'FIND X', eq:'5x = 35', hint:'Solve for x', answer:7, options:[5,6,7,8] },
+  { type:'findx', label:'FIND X', eq:'x/4 + 2 = 5', hint:'Solve for x', answer:12, options:[8,10,12,16] },
+  { type:'findx', label:'FIND X', eq:'2x² − 8 = 0', hint:'Positive root', answer:2, options:[1,2,3,4] },
+  { type:'findx', label:'FIND X', eq:'10 − 3x = 1', hint:'Solve for x', answer:3, options:[2,3,4,5] },
+  { type:'findx', label:'FIND X', eq:'4x + 4 = 20', hint:'Solve for x', answer:4, options:[3,4,5,6] },
+
+  // MISSING SYMBOL
+  { type:'symbol', label:'MISSING SYMBOL', eq:'E = m ? c²', hint:'Einstein\'s mass-energy equivalence', answer:'×', options:['+','×','=','÷'] },
+  { type:'symbol', label:'MISSING SYMBOL', eq:'F ? ma', hint:'Newton\'s Second Law', answer:'=', options:['≠','×','=','+'] },
+  { type:'symbol', label:'MISSING SYMBOL', eq:'a² + b² ? c²', hint:'Pythagorean theorem', answer:'=', options:['<','=','>','≠'] },
+  { type:'symbol', label:'MISSING SYMBOL', eq:'PV ? nRT', hint:'Ideal Gas Law', answer:'=', options:['×','÷','=','+'] },
+  { type:'symbol', label:'MISSING SYMBOL', eq:'v = d ? t', hint:'Speed formula', answer:'÷', options:['+','×','÷','−'] },
+  { type:'symbol', label:'MISSING SYMBOL', eq:'p = m ? v', hint:'Momentum formula', answer:'×', options:['÷','−','×','+'] },
+
+  // FAMOUS EQUATIONS
+  { type:'famous', label:'FAMOUS EQUATION', eq:'eⁱπ + ? = 0', hint:'Euler\'s Identity — five fundamental constants', answer:'1', options:['0','1','π','i'] },
+  { type:'famous', label:'FAMOUS EQUATION', eq:'ΔG = ΔH − T?S', hint:'Gibbs Free Energy equation', answer:'Δ', options:['d','Δ','∂','∇'] },
+  { type:'famous', label:'FAMOUS EQUATION', eq:'? = mc²', hint:'Mass-energy equivalence — what\'s on the left?', answer:'E', options:['F','P','E','G'] },
+  { type:'famous', label:'FAMOUS EQUATION', eq:'F = G(m₁m₂)/r?', hint:'Newton\'s Law of Universal Gravitation', answer:'²', options:['¹','²','³','½'] },
+  { type:'famous', label:'FAMOUS EQUATION', eq:'c = ? / λ', hint:'Wave equation — c is speed of light, λ is wavelength', answer:'f', options:['v','f','n','E'] },
+  { type:'famous', label:'FAMOUS EQUATION', eq:'S = k · ln(?)', hint:'Boltzmann entropy formula', answer:'Ω', options:['π','e','Ω','T'] },
+];
+
+const TOTAL_QUESTIONS = 10;
+
+/* ─── STATE ─────────────────────────────── */
+let session = [];
+let current = 0;
+let correct = 0;
+let totalTime = 0;
+let questionStartTime = 0;
+let timerInterval = null;
+let reportData = {};
+
+/* ─── HELPERS ─────────────────────────────── */
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ─── GAME START ─────────────────────────── */
+function startGame() {
+  session = shuffle(QUESTION_BANK).slice(0, TOTAL_QUESTIONS);
+  current = 0; correct = 0; totalTime = 0;
+  show('screen-game');
+  renderQuestion();
+}
+
+/* ─── RENDER QUESTION ─────────────────────── */
+function renderQuestion() {
+  const q = session[current];
+  questionStartTime = Date.now();
+
+  // header
+  const lbl = document.getElementById('g-type-label');
+  lbl.textContent = q.label;
+  const colors = { findx: '#4ECDC4', symbol: '#9B7FD4', famous: '#F0A832' };
+  lbl.style.borderColor = colors[q.type];
+  lbl.style.color = colors[q.type];
+
+  document.getElementById('g-count').textContent =
+    String(current + 1).padStart(2, '0') + ' / ' + String(TOTAL_QUESTIONS).padStart(2, '0');
+
+  // progress
+  document.getElementById('g-progress').style.width = (current / TOTAL_QUESTIONS * 100) + '%';
+
+  // equation
+  document.getElementById('g-equation').textContent = q.eq;
+  document.getElementById('g-hint').textContent = q.hint;
+  document.getElementById('g-feedback').textContent = '';
+  document.getElementById('g-feedback').style.color = 'transparent';
+
+  // timer bar
+  clearInterval(timerInterval);
+  const LIMIT = 12000; // 12s per question
+  const timerEl = document.getElementById('g-timer');
+  timerEl.style.width = '100%';
+  timerEl.style.background = '#9B7FD4';
+  const start = Date.now();
+  timerInterval = setInterval(() => {
+    const elapsed = Date.now() - start;
+    const pct = Math.max(0, 100 - (elapsed / LIMIT * 100));
+    timerEl.style.width = pct + '%';
+    if (pct < 30) timerEl.style.background = '#E05555';
+    else if (pct < 60) timerEl.style.background = '#F0A832';
+    else timerEl.style.background = '#9B7FD4';
+    if (elapsed >= LIMIT) {
+      clearInterval(timerInterval);
+      handleTimeout();
+    }
+  }, 100);
+
+  // options
+  const container = document.getElementById('g-options');
+  container.innerHTML = '';
+  const shuffledOpts = shuffle(q.options);
+  ['A','B','C','D'].forEach((lbl, i) => {
+    if (!shuffledOpts[i] && shuffledOpts[i] !== 0) return;
+    const btn = document.createElement('button');
+    btn.className = 'opt-btn';
+    btn.innerHTML = `<span class="opt-lbl">${lbl}</span>${shuffledOpts[i]}`;
+    btn.dataset.value = shuffledOpts[i];
+    btn.onclick = () => pickAnswer(btn, shuffledOpts[i], q);
+    container.appendChild(btn);
+  });
+
+  // animate
+  const wrap = document.getElementById('screen-game');
+  wrap.style.animation = 'none';
+  requestAnimationFrame(() => { wrap.style.animation = 'fadeUp 0.35s ease forwards'; });
+}
+
+/* ─── HANDLE ANSWER ─────────────────────── */
+function pickAnswer(btn, value, q) {
+  clearInterval(timerInterval);
+  const elapsed = (Date.now() - questionStartTime) / 1000;
+  totalTime += elapsed;
+
+  // disable all
+  document.querySelectorAll('.opt-btn').forEach(b => b.disabled = true);
+
+  const isCorrect = String(value) === String(q.answer);
+
+  if (isCorrect) {
+    correct++;
+    btn.classList.add('correct');
+    flashCard('flash-correct');
+    showFeedback('✓  Correct', '#3DBF8A');
+  } else {
+    btn.classList.add('wrong');
+    flashCard('flash-wrong');
+    showFeedback('✗  Incorrect — answer: ' + q.answer, '#E05555');
+    // show correct
+    document.querySelectorAll('.opt-btn').forEach(b => {
+      if (String(b.dataset.value) === String(q.answer)) b.classList.add('correct');
+    });
+  }
+
+  setTimeout(() => {
+    current++;
+    if (current >= TOTAL_QUESTIONS) showReport();
+    else renderQuestion();
+  }, 900);
+}
+
+function handleTimeout() {
+  const q = session[current];
+  document.querySelectorAll('.opt-btn').forEach(b => {
+    b.disabled = true;
+    if (String(b.dataset.value) === String(q.answer)) b.classList.add('correct');
+  });
+  showFeedback('⏱  Time up — answer: ' + q.answer, '#E05555');
+  flashCard('flash-wrong');
+  setTimeout(() => {
+    current++;
+    if (current >= TOTAL_QUESTIONS) showReport();
+    else renderQuestion();
+  }, 1000);
+}
+
+function flashCard(cls) {
+  const card = document.getElementById('main-card');
+  card.classList.add(cls);
+  setTimeout(() => card.classList.remove(cls), 700);
+}
+
+function showFeedback(msg, color) {
+  const el = document.getElementById('g-feedback');
+  el.textContent = msg;
+  el.style.color = color;
+}
+
+/* ─── REPORT ─────────────────────────────── */
+function showReport() {
+  show('screen-report');
+
+  const pct = Math.round((correct / TOTAL_QUESTIONS) * 100);
+  const avgTime = totalTime / TOTAL_QUESTIONS;
+
+  // pattern recognition
+  let pattern = 'Low';
+  if (pct >= 80) pattern = 'High';
+  else if (pct >= 50) pattern = 'Medium';
+
+  // response mode
+  let mode = 'Stable';
+  if (avgTime < 3 && pct >= 70) mode = 'Precise';
+  else if (avgTime < 3 && pct < 70) mode = 'Reactive';
+  else if (avgTime >= 3 && pct < 50) mode = 'Chaotic';
+
+  reportData = { correct, total: TOTAL_QUESTIONS, pct, pattern, mode };
+
+  document.getElementById('r-score-row').textContent =
+    `${correct} correct out of ${TOTAL_QUESTIONS} · avg ${avgTime.toFixed(1)}s per question`;
+
+  document.getElementById('r-accuracy').textContent = `${correct}/${TOTAL_QUESTIONS}`;
+  document.getElementById('r-signal').textContent = `${pct}%`;
+  document.getElementById('r-pattern').textContent = pattern;
+  document.getElementById('r-mode').textContent = mode;
+
+  // animate bars
+  setTimeout(() => {
+    document.getElementById('r-acc-bar').style.width = pct + '%';
+    document.getElementById('r-sig-bar').style.width = pct + '%';
+  }, 200);
+
+  // populate share card
+  document.getElementById('sc-accuracy').textContent = `${correct}/${TOTAL_QUESTIONS}`;
+  document.getElementById('sc-signal').textContent = `${pct}%`;
+  document.getElementById('sc-pattern').textContent = pattern;
+  document.getElementById('sc-mode').textContent = mode;
+  document.getElementById('sc-badge').textContent = mode.toUpperCase();
+  document.getElementById('sc-acc-bar').style.width = pct + '%';
+  document.getElementById('sc-sig-bar').style.width = pct + '%';
+}
+
+/* ─── SHARE ─────────────────────────────── */
+function shareToX() {
+  const { pct, pattern, mode } = reportData;
+  const url = window.location.href.split('?')[0];
+  const text =
+    `I just ran a cognitive check on THEOREM.\n\n` +
+    `Signal Strength: ${pct}%\n` +
+    `Pattern Recognition: ${pattern}\n` +
+    `Response Mode: ${mode}\n\n` +
+    `@TheoremNFT\n\n` +
+    `Try it yourself → ${url}`;
+  window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(text), '_blank');
+}
+
+async function downloadCard() {
+  const card = document.getElementById('share-card');
+  card.style.display = 'block';
+
+  // wait a frame for fonts
+  await new Promise(r => setTimeout(r, 300));
+
+  try {
+    const canvas = await html2canvas(card, {
+      backgroundColor: '#050505',
+      scale: 2,
+      useCORS: true,
+      logging: false,
+    });
+    const link = document.createElement('a');
+    link.download = 'theorem-cognitive-report.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  } catch(e) {
+    alert('Download failed — try right-clicking the card area to save.');
+  }
+
+  card.style.display = 'none';
+}
+
+/* ─── RESTART ─────────────────────────────── */
+function restartGame() { show('screen-landing'); }
+</script>
+</body>
+</html>
